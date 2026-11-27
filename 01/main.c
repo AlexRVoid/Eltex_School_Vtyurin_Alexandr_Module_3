@@ -28,8 +28,6 @@ int main(int argc, char *argv[]) {
     char *pipeName = NULL;
     pid_t pid;
 
-
-    // Разбираем флаги: 'v' (без аргумента), 'f:' (требует аргумент)
     while ((opt = getopt(argc, argv, "p:f:h")) != -1) {
         switch (opt) {
             case 'p':

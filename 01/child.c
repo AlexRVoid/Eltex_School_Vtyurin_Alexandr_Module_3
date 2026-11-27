@@ -61,7 +61,7 @@ int child_run (int fd_data_in, int fd_ack_out){
 
     while (total_bytes_read < expected_size){
         bytes_read = read_from_pipe(fd_data_in, fd_ack_out, buf, CHUNK_SIZE, "d");
-        if (bytes_read == -1) {
+        if (bytes_read == -1) { 
             perror("child: read data pipe");
             close(dst_fd);
             return -1;

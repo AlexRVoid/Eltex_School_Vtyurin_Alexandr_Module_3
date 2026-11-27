@@ -50,7 +50,7 @@ int mq_init(ChatQueues *q, const char *base_name) {
     attr.mq_maxmsg  = MAX_MSGS; // Настройка максимального количества сообщений в очереди
     attr.mq_msgsize = MAX_MSG_SIZE; // Настройка максимального размера сообщения в очереди
 
-    /* Пробуем атомарно создать первую очередь */
+    /* Пробуем создать первую очередь */
     mqd_t fd1 = mq_open(q->q1_name, O_RDONLY | O_CREAT | O_EXCL | O_NONBLOCK, 0666, &attr);
 
     if (fd1 != (mqd_t)-1) { // Успешно создали первую очередь, значит, это первый процесс

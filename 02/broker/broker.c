@@ -48,7 +48,7 @@ static int setup_signals(void) {
     return 0;
 }
 
-/* ==================== РАБОТА СО СПИСКАМИ ==================== */
+/* РАБОТА СО СПИСКАМИ */
 
 static void add_subscription(SubNode **head, pid_t pid, const char *topic) {
     for (SubNode *curr = *head; curr != NULL; curr = curr->next) {
@@ -320,7 +320,7 @@ int broker_run(void) {
             break;
         }
 
-        /* Гарантируем нуль-терминатор на случай обрезки по MSG_NOERROR */
+        
         pkt.mtext[sizeof(pkt.mtext) - 1] = '\0';
         process_message(msgid, &subs, &pubs, pkt.mtext);
     }

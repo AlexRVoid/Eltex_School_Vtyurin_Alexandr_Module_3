@@ -221,7 +221,7 @@ static void print_menu(void) {
     fflush(stdout);
 }
 
-/* ==================== ТОЧКА ВХОДА ПОДПИСЧИКА ==================== */
+/* ТОЧКА ВХОДА ПОДПИСЧИКА */
 
 int subscriber_run(char **initial_topics, int initial_count) {
     if (setup_signals() == -1) { // Настройка обработчика SIGINT
