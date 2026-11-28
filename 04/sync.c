@@ -15,7 +15,7 @@ union semun {
 };
 
 int sem_create(key_t key) {
-    int semid = semget(key, 1, IPC_CREAT | IPC_EXCL | 0666);
+    int semid = semget(key, 1, IPC_CREAT | IPC_EXCL | 0666); // Создаём семафор атомарно (IPC_CREAT | IPC_EXCL) с правами 0666
     if (semid == -1) {
         if (errno == EEXIST) {
             fprintf(stderr, "Ошибка: семафор уже существует (производитель уже запущен).\n");
@@ -27,7 +27,7 @@ int sem_create(key_t key) {
 
     union semun arg;
     arg.val = 1; /* Инициализируем двоичный семафор в открытое состояние (1) */
-    if (semctl(semid, 0, SETVAL, arg) == -1) {
+    if (semctl(semid, 0, SETVAL, arg) == -1) {// Устанавливаем значение семафора в 1
         perror("sem_create: semctl SETVAL");
         semctl(semid, 0, IPC_RMID);
         return -1;
@@ -36,7 +36,7 @@ int sem_create(key_t key) {
     return semid;
 }
 
-int sem_open(key_t key) {
+int sem_open(key_t key) {// Подключаемся к уже созданному семафору без флага IPC_CREAT
     int semid = semget(key, 1, 0666);
     if (semid == -1) {
         if (errno == ENOENT) {
@@ -49,9 +49,9 @@ int sem_open(key_t key) {
     return semid;
 }
 
-int sem_lock(int semid) {
+int sem_lock(int semid) {// Блокируем семафор для входа в критическую секцию
     struct sembuf op;
-    op.sem_num = 0;
+    op.sem_num = 0;        /* Номер семафора в массиве */
     op.sem_op  = -1;       /* Уменьшаем семафор на 1 (вход в критическую секцию) */
     op.sem_flg = SEM_UNDO; /* Откат операции ядром при аварийном падении процесса */
 
@@ -61,11 +61,11 @@ int sem_lock(int semid) {
     return 0;
 }
 
-int sem_unlock(int semid) {
+int sem_unlock(int semid) { // Разблокируем семафор для выхода из критической секции
     struct sembuf op;
     op.sem_num = 0;
     op.sem_op  = 1;        /* Увеличиваем семафор на 1 (выход из критической секции) */
-    op.sem_flg = SEM_UNDO;
+    op.sem_flg = SEM_UNDO; /* Откат операции ядром при аварийном падении процесса */
 
     if (semop(semid, &op, 1) == -1) {
         return -1;
@@ -73,7 +73,7 @@ int sem_unlock(int semid) {
     return 0;
 }
 
-void sem_destroy(int semid) {
+void sem_destroy(int semid) { // Удаляем семафор, если он существует
     if (semid != -1) {
         if (semctl(semid, 0, IPC_RMID) == -1 && errno != EINVAL && errno != EIDRM) {
             perror("sem_destroy: semctl IPC_RMID");

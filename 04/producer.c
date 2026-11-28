@@ -67,12 +67,12 @@ int producer_run(size_t shm_size) {
         return -1;
     }
 
-    int semid = sem_create(key);
+    int semid = sem_create(key);//Создаём семафор для синхронизации доступа к разделяемой памяти
     if (semid == -1) {
         return -1;
     }
 
-    int shmid = shmget(key, shm_size, IPC_CREAT | IPC_EXCL | 0666);
+    int shmid = shmget(key, shm_size, IPC_CREAT | IPC_EXCL | 0666); // Создаём сегмент разделяемой памяти
     if (shmid == -1) {
         if (errno == EEXIST) {
             fprintf(stderr, "Ошибка: сегмент разделяемой памяти уже существует.\n");
@@ -83,7 +83,7 @@ int producer_run(size_t shm_size) {
         return -1;
     }
 
-    void *shm_raw = shmat(shmid, NULL, 0);
+    void *shm_raw = shmat(shmid, NULL, 0); // Подключаем сегмент разделяемой памяти к адресному пространству процесса
     if (shm_raw == (void *)-1) {
         perror("producer: shmat");
         shmctl(shmid, IPC_RMID, NULL);
@@ -91,11 +91,11 @@ int producer_run(size_t shm_size) {
         return -1;
     }
 
-    uint8_t *shm_base = (uint8_t *)shm_raw;
-    ShmHeader *header = (ShmHeader *)shm_raw;
+    uint8_t *shm_base = (uint8_t *)shm_raw; // Базовый адрес сегмента разделяемой памяти
+    ShmHeader *header = (ShmHeader *)shm_raw;// Заголовок сегмента разделяемой памяти
 
     /* Инициализируем заголовок сегмента под защитой семафора */
-    if (sem_lock(semid) == -1) {
+    if (sem_lock(semid) == -1) { // Блокируем семафор для безопасного доступа к разделяемой памяти
         shmdt(shm_raw);
         shmctl(shmid, IPC_RMID, NULL);
         sem_destroy(semid);
@@ -108,21 +108,21 @@ int producer_run(size_t shm_size) {
     header->tail_offset     = 0;
     header->generation_done = 0;
 
-    sem_unlock(semid);
+    sem_unlock(semid); // Разблокируем семафор после инициализации заголовка сегмента разделяемой памяти
 
-    srand((unsigned int)time(NULL) ^ (unsigned int)getpid());
+    srand((unsigned int)time(NULL) ^ (unsigned int)getpid());// Инициализируем генератор случайных чисел с использованием текущего времени и PID процесса
     printf("PRODUCER (PID %d): запущен. Размер SHM: %zu байт (shmid=%d, semid=%d).\n",
            (int)getpid(), shm_size, shmid, semid);
 
-    size_t min_block_bytes = align_up(sizeof(BlockHeader) + MIN_ARRAY_LEN * sizeof(int), 8U);
+    size_t min_block_bytes = align_up(sizeof(BlockHeader) + MIN_ARRAY_LEN * sizeof(int), 8U); // Минимальный размер блока данных с учётом выравнивания
     size_t block_num = 0;
 
     /* 1. ФАЗА ГЕНЕРАЦИИ НАБОРОВ ЧИСЕЛ ДО ИСЧЕРПАНИЯ ПАМЯТИ */
     while (!stop_requested) {
-        size_t count = (size_t)rand_range((int)MIN_ARRAY_LEN, (int)MAX_ARRAY_LEN);
-        size_t block_bytes = align_up(sizeof(BlockHeader) + count * sizeof(int), 8U);
+        size_t count = (size_t)rand_range((int)MIN_ARRAY_LEN, (int)MAX_ARRAY_LEN); // Генерируем случайное количество элементов в массиве
+        size_t block_bytes = align_up(sizeof(BlockHeader) + count * sizeof(int), 8U); // Вычисляем размер блока данных с учётом выравнивания
 
-        if (sem_lock(semid) == -1) {
+        if (sem_lock(semid) == -1) {// Блокируем семафор для безопасного доступа к разделяемой памяти
             break;
         }
 
@@ -143,13 +143,13 @@ int producer_run(size_t shm_size) {
         }
 
         size_t new_offset = header->used_offset;
-        BlockHeader *block = (BlockHeader *)(shm_base + new_offset);
+        BlockHeader *block = (BlockHeader *)(shm_base + new_offset); // Создаём новый блок данных в сегменте разделяемой памяти по смещению new_offset
         block->count       = count;
         block->next_offset = 0; /* Новый блок становится последним в списке */
 
         block_num++;
         printf("PRODUCER: блок #%zu (offset=%zu, count=%zu): [", block_num, new_offset, count);
-        for (size_t i = 0; i < count; i++) {
+        for (size_t i = 0; i < count; i++) {// Генерируем случайные числа и заполняем массив данных в блоке
             block->data[i] = rand_range(RAND_MIN_VAL, RAND_MAX_VAL);
             printf("%d%s", block->data[i], (i + 1 < count) ? ", " : "");
         }
@@ -210,13 +210,13 @@ int producer_run(size_t shm_size) {
     }
 
     /* 3. ОТКЛЮЧЕНИЕ И УДАЛЕНИЕ РЕСУРСОВ ЯДРА */
-    if (shmdt(shm_raw) == -1) {
+    if (shmdt(shm_raw) == -1) { // Отключаем сегмент разделяемой памяти от адресного пространства процесса
         perror("producer: shmdt");
     }
-    if (shmctl(shmid, IPC_RMID, NULL) == -1) {
+    if (shmctl(shmid, IPC_RMID, NULL) == -1) {// Удаляем сегмент разделяемой памяти из ядра
         perror("producer: shmctl IPC_RMID");
     }
-    sem_destroy(semid);
+    sem_destroy(semid); // Удаляем семафор из ядра
 
     printf("PRODUCER: разделяемая память и семафор удалены.\n");
     return 0;

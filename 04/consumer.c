@@ -51,13 +51,13 @@ int consumer_run(void) {
         return -1;
     }
 
-    key_t key = ftok(FTOK_PATH, FTOK_PROJ_ID);
+    key_t key = ftok(FTOK_PATH, FTOK_PROJ_ID); // Генерируем ключ для доступа к семафору и разделяемой памяти
     if (key == -1) {
         perror("consumer: ftok");
         return -1;
     }
 
-    int semid = sem_open(key);
+    int semid = sem_open(key); // Открываем существующий семафор для синхронизации доступа к разделяемой памяти
     if (semid == -1) {
         return -1;
     }
@@ -73,14 +73,14 @@ int consumer_run(void) {
         return -1;
     }
 
-    void *shm_raw = shmat(shmid, NULL, 0);
+    void *shm_raw = shmat(shmid, NULL, 0);// Подключаем сегмент разделяемой памяти к адресному пространству процесса
     if (shm_raw == (void *)-1) {
         perror("consumer: shmat");
         return -1;
     }
 
-    uint8_t *shm_base = (uint8_t *)shm_raw;
-    ShmHeader *header = (ShmHeader *)shm_raw;
+    uint8_t *shm_base = (uint8_t *)shm_raw;// Базовый адрес сегмента разделяемой памяти
+    ShmHeader *header = (ShmHeader *)shm_raw;// Заголовок сегмента разделяемой памяти
     pid_t my_pid = getpid();
 
     printf("CONSUMER (PID %d): подключён к SHM (shmid=%d, semid=%d).\n",
@@ -89,7 +89,7 @@ int consumer_run(void) {
     int local_data[MAX_ARRAY_LEN];
 
     while (!stop_requested) {
-        if (sem_lock(semid) == -1) {
+        if (sem_lock(semid) == -1) {// Блокируем семафор для безопасного доступа к разделяемой памяти
             if (errno == EIDRM || errno == EINVAL) {
                 printf("CONSUMER (PID %d): семафор удалён производителем.\n", (int)my_pid);
             } else if (errno != EINTR) {
@@ -107,8 +107,8 @@ int consumer_run(void) {
         while (curr_offset != 0) {
             BlockHeader *curr = (BlockHeader *)(shm_base + curr_offset);
             if (curr->count > 0) {
-                local_count = curr->count <= MAX_ARRAY_LEN ? curr->count : MAX_ARRAY_LEN;
-                memcpy(local_data, curr->data, local_count * sizeof(int));
+                local_count = curr->count <= MAX_ARRAY_LEN ? curr->count : MAX_ARRAY_LEN; // Ограничиваем количество элементов до MAX_ARRAY_LEN для локального буфера
+                memcpy(local_data, curr->data, local_count * sizeof(int)); // Копируем данные в локальный буфер, чтобы минимизировать время удержания семафора
 
                 /* Помечаем набор как обработанный (count = 0) внутри критической секции */
                 curr->count = 0;
@@ -119,7 +119,7 @@ int consumer_run(void) {
             curr_offset = curr->next_offset;
         }
 
-        int done = header->generation_done;
+        int done = header->generation_done; // Проверяем, завершил ли производитель генерацию всех наборов
 
         /* Сразу освобождаем семафор, чтобы другие потребители не ждали нашего вывода и сна */
         if (sem_unlock(semid) == -1) {

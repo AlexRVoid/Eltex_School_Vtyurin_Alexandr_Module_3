@@ -15,33 +15,38 @@
 #define SHUTDOWN_TIMEOUT_SEC 3
 
 /* Узел списка подписок: пара (PID подписчика, тема) */
-typedef struct SubNode {
+typedef struct SubNode
+{
     pid_t pid;
     char topic[MAX_TOPIC_LEN];
     struct SubNode *next;
 } SubNode;
 
 /* Узел списка уникальных издателей */
-typedef struct PubNode {
+typedef struct PubNode
+{
     pid_t pid;
     struct PubNode *next;
 } PubNode;
 
 static volatile sig_atomic_t stop_requested = 0;
 
-static void handle_sigint(int sig) {
+static void handle_sigint(int sig)
+{
     (void)sig;
     stop_requested = 1;
 }
 
-static int setup_signals(void) {
+static int setup_signals(void)
+{
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
     sa.sa_handler = handle_sigint;
     sigemptyset(&sa.sa_mask);
     sa.sa_flags = 0; /* Без SA_RESTART, чтобы msgrcv сразу прерывался по EINTR */
 
-    if (sigaction(SIGINT, &sa, NULL) == -1) {
+    if (sigaction(SIGINT, &sa, NULL) == -1)
+    {
         perror("broker: sigaction SIGINT");
         return -1;
     }
@@ -50,15 +55,19 @@ static int setup_signals(void) {
 
 /* РАБОТА СО СПИСКАМИ */
 
-static void add_subscription(SubNode **head, pid_t pid, const char *topic) {
-    for (SubNode *curr = *head; curr != NULL; curr = curr->next) {
-        if (curr->pid == pid && strcmp(curr->topic, topic) == 0) {
+static void add_subscription(SubNode **head, pid_t pid, const char *topic)
+{
+    for (SubNode *curr = *head; curr != NULL; curr = curr->next)
+    {
+        if (curr->pid == pid && strcmp(curr->topic, topic) == 0)
+        {
             return; /* Такая подписка уже существует */
         }
     }
 
     SubNode *node = (SubNode *)malloc(sizeof(SubNode));
-    if (node == NULL) {
+    if (node == NULL)
+    {
         perror("broker: malloc SubNode");
         return;
     }
@@ -72,15 +81,21 @@ static void add_subscription(SubNode **head, pid_t pid, const char *topic) {
     printf("BROKER: подписчик PID %d подписался на тему '%s'\n", pid, node->topic);
 }
 
-static void remove_subscription(SubNode **head, pid_t pid, const char *topic) {
+static void remove_subscription(SubNode **head, pid_t pid, const char *topic)
+{
     SubNode *curr = *head;
     SubNode *prev = NULL;
 
-    while (curr != NULL) {
-        if (curr->pid == pid && strcmp(curr->topic, topic) == 0) {
-            if (prev == NULL) {
+    while (curr != NULL)
+    {
+        if (curr->pid == pid && strcmp(curr->topic, topic) == 0)
+        {
+            if (prev == NULL)
+            {
                 *head = curr->next;
-            } else {
+            }
+            else
+            {
                 prev->next = curr->next;
             }
             printf("BROKER: подписчик PID %d отписался от темы '%s'\n", pid, topic);
@@ -92,15 +107,19 @@ static void remove_subscription(SubNode **head, pid_t pid, const char *topic) {
     }
 }
 
-static void add_publisher(PubNode **head, pid_t pid) {
-    for (PubNode *curr = *head; curr != NULL; curr = curr->next) {
-        if (curr->pid == pid) {
+static void add_publisher(PubNode **head, pid_t pid)
+{
+    for (PubNode *curr = *head; curr != NULL; curr = curr->next)
+    {
+        if (curr->pid == pid)
+        {
             return; /* Издатель уже зарегистрирован */
         }
     }
 
     PubNode *node = (PubNode *)malloc(sizeof(PubNode));
-    if (node == NULL) {
+    if (node == NULL)
+    {
         perror("broker: malloc PubNode");
         return;
     }
@@ -112,13 +131,16 @@ static void add_publisher(PubNode **head, pid_t pid) {
     printf("BROKER: зарегистрирован издатель PID %d\n", pid);
 }
 
-static void free_lists(SubNode **subs, PubNode **pubs) {
-    while (*subs != NULL) {
+static void free_lists(SubNode **subs, PubNode **pubs)
+{
+    while (*subs != NULL)
+    {
         SubNode *tmp = *subs;
         *subs = (*subs)->next;
         free(tmp);
     }
-    while (*pubs != NULL) {
+    while (*pubs != NULL)
+    {
         PubNode *tmp = *pubs;
         *pubs = (*pubs)->next;
         free(tmp);
@@ -127,19 +149,26 @@ static void free_lists(SubNode **subs, PubNode **pubs) {
 
 /* МАРШРУТИЗАЦИЯ И ПАРСИНГ */
 
-static void broadcast_to_subscribers(int msgid, SubNode **subs, const char *topic, const char *payload) {
+static void broadcast_to_subscribers(int msgid, SubNode **subs, const char *topic, const char *payload)
+{
     SubNode *curr = *subs;
     SubNode *prev = NULL;
 
-    while (curr != NULL) {
-        if (strcmp(curr->topic, topic) == 0) {
+    while (curr != NULL)
+    {
+        if (strcmp(curr->topic, topic) == 0)
+        {
             /* Проверяем, жив ли ещё процесс-подписчик */
-            if (kill(curr->pid, 0) == -1 && errno == ESRCH) {
+            if (kill(curr->pid, 0) == -1 && errno == ESRCH)
+            {
                 printf("BROKER: подписчик PID %d больше не существует, удаляем подписку\n", curr->pid);
                 SubNode *dead = curr;
-                if (prev == NULL) {
+                if (prev == NULL)
+                {
                     *subs = curr->next;
-                } else {
+                }
+                else
+                {
                     prev->next = curr->next;
                 }
                 curr = curr->next;
@@ -151,7 +180,8 @@ static void broadcast_to_subscribers(int msgid, SubNode **subs, const char *topi
             out.mtype = (long)curr->pid;
             snprintf(out.mtext, sizeof(out.mtext), "[%s] %s", topic, payload);
 
-            if (msgsnd(msgid, &out, strlen(out.mtext) + 1, IPC_NOWAIT) == -1) {
+            if (msgsnd(msgid, &out, strlen(out.mtext) + 1, IPC_NOWAIT) == -1)
+            {
                 fprintf(stderr, "BROKER: не удалось отправить сообщение PID %d: ", curr->pid);
                 perror("");
             }
@@ -161,94 +191,122 @@ static void broadcast_to_subscribers(int msgid, SubNode **subs, const char *topi
     }
 }
 
-static void process_message(int msgid, SubNode **subs, PubNode **pubs, char *text) {
+static void process_message(int msgid, SubNode **subs, PubNode **pubs, char *text)
+{
     /* Убираем возможный перевод строки в конце */
     size_t len = strlen(text);
-    if (len > 0 && text[len - 1] == '\n') {
+    if (len > 0 && text[len - 1] == '\n')
+    {
         text[len - 1] = '\0';
     }
 
     /* Ожидаемый формат: <cmd>,<pid>,<topic>[,<payload>] */
     char *first_comma = strchr(text, ',');
-    if (first_comma == NULL) {
+    if (first_comma == NULL)
+    {
         fprintf(stderr, "BROKER: некорректный формат сообщения: '%s'\n", text);
         return;
     }
-    *first_comma = '\0'; // Разделяем команду и PID
+    *first_comma = '\0';    // Разделяем команду и PID
     const char *cmd = text; // Команда: "subscribe", "unsubscribe", "send"
 
     char *endptr = NULL;
     long raw_pid = strtol(first_comma + 1, &endptr, 10); // PID подписчика/издателя
-    if (raw_pid <= 0 || endptr == NULL || *endptr != ',') {
+    if (raw_pid <= 0 || endptr == NULL || *endptr != ',')
+    {
         fprintf(stderr, "BROKER: некорректный PID в сообщении\n");
         return;
     }
     pid_t sender_pid = (pid_t)raw_pid;
     char *topic_part = endptr + 1; // Тема и опционально текст сообщения (для "send")
 
-    if (strcmp(cmd, "subscribe") == 0) {
-        if (*topic_part != '\0') {
+    if (strcmp(cmd, "subscribe") == 0)
+    {
+        if (*topic_part != '\0')
+        {
             add_subscription(subs, sender_pid, topic_part);
         }
-    } else if (strcmp(cmd, "unsubscribe") == 0) {
-        if (*topic_part != '\0') {
+    }
+    else if (strcmp(cmd, "unsubscribe") == 0)
+    {
+        if (*topic_part != '\0')
+        {
             remove_subscription(subs, sender_pid, topic_part);
         }
-    } else if (strcmp(cmd, "send") == 0) {
+    }
+    else if (strcmp(cmd, "send") == 0)
+    {
         add_publisher(pubs, sender_pid);
 
         /* Отделяем тему от текста сообщения (если после темы идёт запятая) */
         const char *payload = "";
         char *third_comma = strchr(topic_part, ',');
-        if (third_comma != NULL) {
+        if (third_comma != NULL)
+        {
             *third_comma = '\0';
             payload = third_comma + 1;
         }
 
-        if (*topic_part != '\0') {
+        if (*topic_part != '\0')
+        {
             broadcast_to_subscribers(msgid, subs, topic_part, payload);
         }
-    } else {
+    }
+    else
+    {
         fprintf(stderr, "BROKER: неизвестная команда '%s'\n", cmd);
     }
 }
 
 /* ЗАВЕРШЕНИЕ РАБОТЫ БРОКЕРА */
 
-static int is_pid_in_subs_before(SubNode *head, SubNode *target) {// Проверяет, встречался ли PID подписчика в списке до текущего узла
-    for (SubNode *curr = head; curr != target; curr = curr->next) {
-        if (curr->pid == target->pid) {
+static int is_pid_in_subs_before(SubNode *head, SubNode *target)
+{ // Проверяет, встречался ли PID подписчика в списке до текущего узла
+    for (SubNode *curr = head; curr != target; curr = curr->next)
+    {
+        if (curr->pid == target->pid)
+        {
             return 1;
         }
     }
     return 0;
 }
 
-static int is_pid_in_subs(SubNode *head, pid_t pid) {// Проверяет, встречался ли PID подписчика в списке
-    for (SubNode *curr = head; curr != NULL; curr = curr->next) {
-        if (curr->pid == pid) {
+static int is_pid_in_subs(SubNode *head, pid_t pid)
+{ // Проверяет, встречался ли PID подписчика в списке
+    for (SubNode *curr = head; curr != NULL; curr = curr->next)
+    {
+        if (curr->pid == pid)
+        {
             return 1;
         }
     }
     return 0;
 }
 
-static void shutdown_broker(int msgid, SubNode **subs, PubNode **pubs) {
+static void shutdown_broker(int msgid, SubNode **subs, PubNode **pubs)
+{
     printf("\nBROKER: завтершение рабоы, рассылка SIGINT клиентам...\n");
 
     /* 1. Уведомляем всех уникальных подписчиков */
-    for (SubNode *curr = *subs; curr != NULL; curr = curr->next) {
-        if (!is_pid_in_subs_before(*subs, curr)) {
-            if (kill(curr->pid, SIGINT) == -1 && errno != ESRCH) {
+    for (SubNode *curr = *subs; curr != NULL; curr = curr->next)
+    {
+        if (!is_pid_in_subs_before(*subs, curr))
+        {
+            if (kill(curr->pid, SIGINT) == -1 && errno != ESRCH)
+            {
                 perror("broker: kill subscriber");
             }
         }
     }
 
     /* 2. Уведомляем всех издателей (если процесс не был одновременно подписчиком) */
-    for (PubNode *curr = *pubs; curr != NULL; curr = curr->next) {
-        if (!is_pid_in_subs(*subs, curr->pid)) {
-            if (kill(curr->pid, SIGINT) == -1 && errno != ESRCH) {
+    for (PubNode *curr = *pubs; curr != NULL; curr = curr->next)
+    {
+        if (!is_pid_in_subs(*subs, curr->pid))
+        {
+            if (kill(curr->pid, SIGINT) == -1 && errno != ESRCH)
+            {
                 perror("broker: kill publisher");
             }
         }
@@ -258,12 +316,15 @@ static void shutdown_broker(int msgid, SubNode **subs, PubNode **pubs) {
     time_t start_time = time(NULL);
     struct timespec sleep_ts = {0, 100000000L}; /* 100 мс */
 
-    while (difftime(time(NULL), start_time) < SHUTDOWN_TIMEOUT_SEC) {// Ждём, пока очередь не станет пустой
+    while (difftime(time(NULL), start_time) < SHUTDOWN_TIMEOUT_SEC)
+    { // Ждём, пока очередь не станет пустой
         struct msqid_ds qinfo;
-        if (msgctl(msgid, IPC_STAT, &qinfo) == -1) {
+        if (msgctl(msgid, IPC_STAT, &qinfo) == -1)
+        {
             break;
         }
-        if (qinfo.msg_qnum == 0) {
+        if (qinfo.msg_qnum == 0)
+        {
             printf("BROKER: очередь полностью освобождена.\n");
             break;
         }
@@ -271,9 +332,12 @@ static void shutdown_broker(int msgid, SubNode **subs, PubNode **pubs) {
     }
 
     /* 4. Удаляем очередь из ядра и очищаем память */
-    if (msgctl(msgid, IPC_RMID, NULL) == -1) {
+    if (msgctl(msgid, IPC_RMID, NULL) == -1)
+    {
         perror("broker: msgctl IPC_RMID");
-    } else {
+    }
+    else
+    {
         printf("BROKER: очередь сообщений удалена.\n");
     }
 
@@ -282,23 +346,30 @@ static void shutdown_broker(int msgid, SubNode **subs, PubNode **pubs) {
 
 /* ТОЧКА ВХОДА БРОКЕРА */
 
-int broker_run(void) {
-    if (setup_signals() == -1) {// Настройка обработчика SIGINT
+int broker_run(void)
+{
+    if (setup_signals() == -1)
+    { // Настройка обработчика SIGINT
         return -1;
     }
 
-    key_t key = ftok(FTOK_PATH, FTOK_PROJ_ID);// Генерация ключа для очереди сообщений
-    if (key == -1) {
+    key_t key = ftok(FTOK_PATH, FTOK_PROJ_ID); // Генерация ключа для очереди сообщений
+    if (key == -1)
+    {
         perror("broker: ftok");
         return -1;
     }
 
     /* IPC_CREAT | IPC_EXCL гарантирует, что запустится только один экземпляр брокера */
     int msgid = msgget(key, IPC_CREAT | IPC_EXCL | 0666);
-    if (msgid == -1) {
-        if (errno == EEXIST) {
+    if (msgid == -1)
+    {
+        if (errno == EEXIST)
+        {
             fprintf(stderr, "Ошибка: брокер сообщений уже запущен (очередь существует).\n");
-        } else {
+        }
+        else
+        {
             perror("broker: msgget");
         }
         return -1;
@@ -310,21 +381,24 @@ int broker_run(void) {
     PubNode *pubs = NULL;
     MsgPacket pkt;
 
-    while (!stop_requested) {// Основной цикл обработки сообщений
+    while (!stop_requested)
+    { // Основной цикл обработки сообщений
         ssize_t res = msgrcv(msgid, &pkt, sizeof(pkt.mtext), BROKER_MTYPE, MSG_NOERROR);
-        if (res == -1) {
-            if (errno == EINTR) {
+        if (res == -1)
+        {
+            if (errno == EINTR)
+            {
                 break; /* Прервано сигналом SIGINT */
             }
             perror("broker: msgrcv");
             break;
         }
 
-        
+        /* Гарантируем нуль-терминатор на случай обрезки по MSG_NOERROR */
         pkt.mtext[sizeof(pkt.mtext) - 1] = '\0';
         process_message(msgid, &subs, &pubs, pkt.mtext);
     }
 
-    shutdown_broker(msgid, &subs, &pubs);// Завершение работы брокера: уведомление клиентов, ожидание освобождения очереди, удаление очереди и очистка памяти
+    shutdown_broker(msgid, &subs, &pubs); // Завершение работы брокера: уведомление клиентов, ожидание освобождения очереди, удаление очереди и очистка памяти
     return 0;
 }

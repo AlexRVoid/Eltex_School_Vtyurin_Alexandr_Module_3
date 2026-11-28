@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -Wall -Wextra -std=c99 -pedantic -D_XOPEN_SOURCE=700 -g
 TARGET = shm_prodcons
 
-SRCS = main.c ipc_sync.c producer.c consumer.c
+SRCS = main.c sync.c producer.c consumer.c
 OBJS = $(SRCS:.c=.o)
 
 .PHONY: all clean fclean re

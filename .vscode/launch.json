@@ -9,7 +9,10 @@
             "type": "lldb",
             "request": "launch",
             "program": "${workspaceFolder}",
-            "args": [],
+            "args": ["-g",
+                        "-gpubnames",
+                        "-fuse-ld=lld",
+                        "-Wl,--gdb-index"],
             "cwd": "${workspaceFolder}"
         },
         {

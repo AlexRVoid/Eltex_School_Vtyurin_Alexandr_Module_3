@@ -23,7 +23,7 @@
 #define CONSUMER_POLL_MS   200L
 
 /* Заголовок сегмента разделяемой памяти (располагается по смещению 0) */
-typedef struct {
+typedef struct ShmHeader{
     size_t capacity;        /* Общий размер сегмента в байтах */
     size_t used_offset;     /* Смещение до начала свободной области */
     size_t head_offset;     /* Смещение первого блока списка (0, если список пуст) */
@@ -32,7 +32,7 @@ typedef struct {
 } ShmHeader;
 
 /* Заголовок отдельного блока данных (имитация узла односвязного списка) */
-typedef struct {
+typedef struct BlockHeader{
     size_t count;           /* Количество элементов в массиве (0 = набор уже обработан) */
     size_t next_offset;     /* Смещение следующего блока от начала SHM (0 = последний блок) */
     int data[];             /* Гибкий массив элементов (ISO C99) */
