@@ -1,6 +1,6 @@
 CC = gcc
 CFLAGS = -Wall -Wextra -std=c99 -pedantic -D_POSIX_C_SOURCE=200809L -g
-TARGET = udp_chat
+TARGET = tcp_chat
 
 # Список исходных файлов проекта
 SRCS = main.c client.c server.c net_tcp.c
