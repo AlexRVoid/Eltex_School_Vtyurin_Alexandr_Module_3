@@ -15,7 +15,7 @@
 #include <arpa/inet.h>
 
 int raw_udp_open(void) {
-    int fd = socket(AF_INET, SOCK_RAW, IPPROTO_UDP);
+    int fd = socket(AF_INET, SOCK_RAW, IPPROTO_UDP); // Открытие сокета
     if (fd == -1) {
         if (errno == EPERM || errno == EACCES) {
             fprintf(stderr, "Ошибка: для создания SOCK_RAW требуются права root (запустите через sudo).\n");
